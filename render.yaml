@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: starter
+    numInstances: 1
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: krikbuzz-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: DB_PATH
+        value: /data/krikbuzz.db
+      - key: AI_PROVIDER
+        value: auto
+      - key: AI_FALLBACK_ORDER
+        value: gemini,groq,openrouter
+      - key: AI_COMMENTARY_MIN_INTERVAL_MS
+        value: "250"
+      - key: AI_COMMENTARY_BATCH_SIZE
+        value: "4"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_PASSCODE
+        sync: false
+      - key: REDIS_URL
+        sync: false

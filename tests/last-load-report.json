@@ -1,0 +1,38 @@
+{
+  "executedAt": "2026-12-26T10:27:43.286Z",
+  "durationSec": 302,
+  "clientCount": 50,
+  "pubsubMode": "memory",
+  "seqRange": "242..344",
+  "expectedBallsPerClient": 103,
+  "totalExpectedDeliveries": 5150,
+  "totalLatencySamples": 5165,
+  "latencyMs": {
+    "min": 0,
+    "avg": 7.77,
+    "p50": 7,
+    "p95": 17,
+    "max": 27
+  },
+  "overOneSecondCount": 0,
+  "totalMissing": 0,
+  "totalDuplicates": 0,
+  "totalOutOfOrder": 0,
+  "reconnect": {
+    "triggered": true,
+    "reconnected": true,
+    "clientIds": [
+      0,
+      10,
+      20,
+      30,
+      40
+    ],
+    "disconnectSec": 20,
+    "totalReplayedBalls": 35,
+    "reconnectDuplicates": 0
+  },
+  "commentarySources": {
+    "factual": 104
+  }
+}
