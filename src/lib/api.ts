@@ -11,6 +11,56 @@ import type {
   PublicUser,
 } from '../../shared/types';
 
+function normalizeHttpBase(raw?: string): string {
+  const trimmed = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return trimmed.replace(/\/api$/i, '');
+}
+
+export const API_BASE_URL = normalizeHttpBase(import.meta.env.VITE_API_BASE_URL);
+
+export function apiUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
+function resolveWsBaseUrl(): string {
+  const explicitWs = (import.meta.env.VITE_WS_URL ?? '').trim().replace(/\/+$/, '');
+  const isHttpsPage = typeof window !== 'undefined' && window.location.protocol === 'https:';
+
+  if (explicitWs) {
+    let base = explicitWs;
+    if (base.startsWith('https://')) {
+      base = `wss://${base.slice('https://'.length)}`;
+    } else if (base.startsWith('http://')) {
+      base = `${isHttpsPage ? 'wss:' : 'ws:'}//${base.slice('http://'.length)}`;
+    } else if (base.startsWith('ws://') && isHttpsPage) {
+      const hostPart = base.slice('ws://'.length).split('/')[0]?.toLowerCase() ?? '';
+      if (!hostPart.startsWith('localhost') && !hostPart.startsWith('127.0.0.1')) {
+        base = `wss://${base.slice('ws://'.length)}`;
+      }
+    }
+    return base.endsWith('/ws') ? base : `${base}/ws`;
+  }
+
+  if (API_BASE_URL) {
+    const wsFromApi = API_BASE_URL.startsWith('https://')
+      ? `wss://${API_BASE_URL.slice('https://'.length)}`
+      : API_BASE_URL.startsWith('http://')
+        ? `ws://${API_BASE_URL.slice('http://'.length)}`
+        : `${isHttpsPage ? 'wss:' : 'ws:'}//${API_BASE_URL}`;
+    return wsFromApi.endsWith('/ws') ? wsFromApi : `${wsFromApi}/ws`;
+  }
+
+  const proto = isHttpsPage ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/ws`;
+}
+
+export function buildWsUrl(matchId: string, since: number): string {
+  const safeSince = Math.max(0, Math.floor(since));
+  return `${resolveWsBaseUrl()}?matchId=${encodeURIComponent(matchId)}&since=${safeSince}`;
+}
+
 export class ApiError extends Error {
   status: number;
   reason?: string;
@@ -36,7 +86,7 @@ async function request<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(apiUrl(path), { ...options, headers });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     const errMsg =

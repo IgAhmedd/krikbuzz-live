@@ -55,6 +55,103 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Configurable CORS & WebSocket origin allowlist (split frontend/backend hosting)
+const DEFAULT_FRONTEND_ORIGINS = ['https://krikbuzz-live-kappa-ten.vercel.app'];
+
+function normalizeOrigin(raw?: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'null') return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.origin.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function buildAllowedOrigins(): Set<string> {
+  const set = new Set<string>();
+  const configured = process.env.CORS_ORIGINS?.trim();
+  const sources = configured
+    ? configured.split(',')
+    : DEFAULT_FRONTEND_ORIGINS;
+
+  for (const item of sources) {
+    const origin = normalizeOrigin(item);
+    if (origin) set.add(origin);
+  }
+
+  for (const extra of [process.env.FRONTEND_URL, process.env.APP_URL]) {
+    if (!extra) continue;
+    for (const item of extra.split(',')) {
+      const origin = normalizeOrigin(item);
+      if (origin) set.add(origin);
+    }
+  }
+
+  return set;
+}
+
+const allowedOrigins = buildAllowedOrigins();
+
+function isOriginAllowed(
+  originHeader: string | undefined,
+  hostHeader: string | undefined,
+  forwardedHostHeader?: string | string[]
+): boolean {
+  // Allow non-browser clients (curl, server-to-server, CLI contract/load tests)
+  if (!originHeader) return true;
+
+  const normalized = normalizeOrigin(originHeader);
+  if (!normalized) return false;
+  if (allowedOrigins.has(normalized)) return true;
+
+  let originHost = '';
+  try {
+    originHost = new URL(normalized).host.toLowerCase();
+  } catch {
+    return false;
+  }
+
+  const directHost = hostHeader?.trim().toLowerCase();
+  if (directHost && originHost === directHost) return true;
+
+  const rawForwarded = Array.isArray(forwardedHostHeader)
+    ? forwardedHostHeader[0]
+    : forwardedHostHeader;
+  const forwardedHost = rawForwarded?.split(',')[0]?.trim().toLowerCase();
+  if (forwardedHost && originHost === forwardedHost) return true;
+
+  return false;
+}
+
+app.use('/api', (req, res, next) => {
+  const origin = req.headers.origin;
+  const allowed = isOriginAllowed(origin, req.headers.host, req.headers['x-forwarded-host']);
+
+  if (origin) {
+    res.setHeader('Vary', 'Origin');
+    if (!allowed) {
+      res.status(403).json({ error: 'Origin not allowed by CORS policy.' });
+      return;
+    }
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+
+  next();
+});
+
 // Track connected WebSocket clients per match
 const matchClients = new Map<string, Set<WebSocket>>();
 
@@ -676,6 +773,12 @@ server.on('upgrade', (request, socket, head) => {
   const url = new URL(request.url ?? '/', 'http://localhost');
   if (url.pathname !== '/ws') {
     // Allow Vite / other dev middlewares to ignore non-/ws upgrades cleanly
+    return;
+  }
+
+  if (!isOriginAllowed(request.headers.origin, request.headers.host, request.headers['x-forwarded-host'])) {
+    socket.write('HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nOrigin not allowed');
+    socket.destroy();
     return;
   }
 

@@ -106,6 +106,17 @@ Because Krikbuzz Live stores matches, deliveries, predictions, users, and chat i
    - Leave `REDIS_URL` empty.
 5. Deploy and verify `https://<your-railway-domain>/api/health` returns `{"status":"ok", ...}` and `wss://<your-railway-domain>/ws?matchId=demo` streams live balls.
 
+### Option A2: Split Frontend on Vercel + Backend on Railway
+
+Same-origin hosting on Railway needs no extra variables. When hosting the static React frontend separately on Vercel:
+
+- **Railway Variables (backend)**:
+  - `CORS_ORIGINS=https://krikbuzz-live-kappa-ten.vercel.app` *(comma-separated for multiple domains; also validates WebSocket `Origin` headers)*
+- **Vercel Environment Variables (frontend build, non-secret)**:
+  - `VITE_API_BASE_URL=https://krikbuzz-live-production-fac4c0cc.up.railway.app`
+  - `VITE_WS_URL=wss://krikbuzz-live-production-fac4c0cc.up.railway.app/ws` *(optional — derived automatically from `VITE_API_BASE_URL` if omitted)*
+  - Redeploy Vercel after changing `VITE_*` variables because Vite embeds them at build time.
+
 ### Option B: Render (`render.yaml` included)
 
 1. Push the repository to GitHub.

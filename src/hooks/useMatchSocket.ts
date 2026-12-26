@@ -7,6 +7,7 @@ import type {
   LeaderboardEntry,
   MatchScorecard,
 } from '../../shared/types';
+import { buildWsUrl } from '../lib/api';
 
 export type SocketStatus = 'connecting' | 'live' | 'reconnecting' | 'offline';
 
@@ -46,9 +47,8 @@ export function useMatchSocket(
       }
 
       setStatus(attempt === 0 ? 'connecting' : 'reconnecting');
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const since = Math.max(0, initialSinceRef.current);
-      const url = `${proto}//${window.location.host}/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`;
+      const url = buildWsUrl(matchId, since);
 
       try {
         ws = new WebSocket(url);

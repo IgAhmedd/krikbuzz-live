@@ -404,7 +404,10 @@ Krikbuzz Live is configured for **single always-on instance** deployment with a 
 - **Start command**: `npm start` (`NODE_ENV=production node dist/server.mjs`)
 - **Healthcheck**: `GET /api/health`
 - **Database path**: `DB_PATH=/data/krikbuzz.db`
-- **WebSockets**: Same origin (`wss://<domain>/ws?matchId=demo&since=<seq>`), no separate port needed.
+- **WebSockets**: Same origin (`wss://<domain>/ws?matchId=demo&since=<seq>`) by default, no separate port needed.
+- **Split frontend/backend option (e.g., Vercel + Railway)**:
+  - Frontend build (`src/lib/api.ts`, `src/hooks/useMatchSocket.ts`) reads `VITE_API_BASE_URL` and `VITE_WS_URL` (auto-deriving `wss://` from `https://` if `VITE_WS_URL` is omitted), falling back to same-origin when unset.
+  - Backend (`server.ts`) enforces an exact-origin allowlist via `CORS_ORIGINS` (defaulting to `https://krikbuzz-live-kappa-ten.vercel.app` when unset, plus same-origin `Host`/`X-Forwarded-Host` and no-`Origin` CLI/test clients) on both `/api/*` CORS preflights and `/ws` WebSocket upgrades.
 - **Graceful shutdown**: On `SIGTERM` / `SIGINT`, stops simulator intervals, closes WebSocket clients (`1001`), runs `PRAGMA wal_checkpoint(TRUNCATE)`, and closes SQLite cleanly.
 - **Config files included**: `railway.json` (`numReplicas: 1`, healthcheck `/api/health`) and `render.yaml` (`plan: starter`, `numInstances: 1`, 1 GB disk at `/data`).
 
