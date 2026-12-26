@@ -2,6 +2,8 @@
 
 Real-time cricket match centre with WebSocket catch-up replay, over-by-over predictions, live leaderboard, moderated fan chat, grounded "Ask the Match" Q&A, configurable multi-provider AI commentary (`Gemini`, `Groq`, `OpenRouter`), PWA offline scorecard support, opt-in wicket notifications, and Web Speech voice ask.
 
+**Documentation:** [ARCHITECTURE.md](./ARCHITECTURE.md) · [TEST_REPORT.md](./TEST_REPORT.md) · [WALKTHROUGH_GUIDE.md](./WALKTHROUGH_GUIDE.md)
+
 ## Quick start (local)
 
 Requires **Node.js >= 22.14** (uses built-in `node:sqlite` with WAL mode).
@@ -42,7 +44,7 @@ All LLM calls execute strictly **server-side** inside `server/ai.ts`. API keys a
 | `GEMINI_API_KEY` | *(unset)* | Google AI Gemini key (`@google/genai` Interactions API) |
 | `GEMINI_MODEL` | `gemini-helium` | Gemini model ID |
 | `GROQ_API_KEY` | *(unset)* | Groq OpenAI-compatible API key |
-| `GROQ_MODEL` | `llama-3.1-8b-instant` | Groq model ID |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq model ID (`llama-3.1-8b-instant` is Enterprise-only) |
 | `OPENROUTER_API_KEY` | *(unset)* | OpenRouter OpenAI-compatible API key |
 | `OPENROUTER_MODEL` | `meta-llama/llama-3.1-8b-instruct:free` | OpenRouter model ID |
 | `AI_COMMENTARY_MIN_INTERVAL_MS` | `250` | Minimum per-provider spacing between commentary requests |
@@ -132,3 +134,10 @@ Because Krikbuzz Live stores matches, deliveries, predictions, users, and chat i
 ### Note on Graceful Shutdown
 
 `server.ts` handles `SIGTERM` and `SIGINT` by stopping simulator intervals, closing WebSocket clients cleanly, flushing the SQLite WAL (`PRAGMA wal_checkpoint(TRUNCATE)`), and closing the database file before exit so redeploys do not corrupt `/data/krikbuzz.db`.
+
+### Keeping the Live Submission Operational & Security Checklist
+
+- Keep the Railway/Render single-instance service **always-on** (not sleeping/paused) with the `/data` volume attached through at least **January 31, 2027**.
+- **Never commit** `.env`, API keys, `JWT_SECRET`, `ADMIN_PASSCODE`, or SQLite files (`*.db`, `*.db-shm`, `*.db-wal`, `data/`). All are excluded in `.gitignore`.
+- **Not yet verified in live production**: interactive browser UI rendering (mobile/desktop layout, dark mode, PWA offline reload, wicket push notifications, Web Speech voice input), multi-instance Redis mode (`REDIS_URL`), and live OpenRouter upstream calls. See [TEST_REPORT.md](./TEST_REPORT.md) for exact executed results.
+
